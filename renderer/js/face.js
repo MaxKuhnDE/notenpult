@@ -297,10 +297,20 @@ if (NATIVE) {
     for (const c of controllers) {
       if (!c.native || !c.wantsPreview) continue;
       c.video.src = url;
-      // the camera's raw picture: turned upright and mirrored like a mirror (front camera)
-      c.video.style.transform = `rotate(${Number(rotation) || 0}deg) scaleX(-1)`;
+      c.video.style.transform = previewTransform(rotation);
     }
   };
+}
+
+/**
+ * The camera's raw picture → upright and mirrored like a mirror (front camera). `rotation` is what ML Kit gets:
+ * how far the raw picture has to be turned clockwise to stand upright. CSS applies the right-most function first,
+ * so: turn first, then mirror (the other way round, a picture turned by 90° or 270° stood on its head – 2.5.0).
+ * Turned sideways, the upright picture is portrait: made smaller (3 : 4 in the 4 : 3 box) so it is seen whole.
+ */
+export function previewTransform(rotation) {
+  const r = ((Math.round((Number(rotation) || 0) / 90) * 90) % 360 + 360) % 360;
+  return `scaleX(-1) rotate(${r}deg)${r % 180 ? ' scale(0.75)' : ''}`;
 }
 
 function startNativeFaceControl({

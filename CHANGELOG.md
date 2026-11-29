@@ -5,6 +5,14 @@ Versionen nach [Semantic Versioning](https://semver.org/lang/de/).
 
 ## [Unreleased]
 
+## [2.5.1] – 2026-11-29
+
+### Behoben
+- **Android: Das Kamerabild im Test für „Blättern per Gesicht“ stand auf dem Kopf.** Das Bild wurde erst gespiegelt
+  und dann gedreht statt umgekehrt; bei einer Kamera, deren Bild um 90° oder 270° gedreht werden muss (z. B. Galaxy
+  Tab S2), kam es dadurch kopfüber an. Jetzt steht es aufrecht, ist wie ein Spiegel seitenverkehrt und wird ganz
+  gezeigt. Die Erkennung selbst war nicht betroffen – ML Kit bekommt das Bild in der richtigen Richtung.
+
 ## [2.5.0] – 2026-11-29
 
 ### Geändert

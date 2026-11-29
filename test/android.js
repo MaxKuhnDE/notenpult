@@ -269,9 +269,31 @@
       if (testBtn) testBtn.click();
       const img = await waitFor(() => $('.face-modal img.face-video'), 3000, 'face test').catch(() => null);
       await waitFor(() => img && img.src.startsWith('data:image') && $('.face-modal .face-status').textContent === 'Aktiv', 3000, 'preview').catch(() => {});
-      check('test dialog: picture from the app (turned upright, mirrored), "Aktiv"', !!img && img.src.startsWith('data:image')
-        && img.style.transform.includes('rotate(270deg)') && $('.face-modal .face-status').textContent === 'Aktiv' && window.__npFaceOptions?.preview === true,
+      check('test dialog: picture from the app, "Aktiv"', !!img && img.src.startsWith('data:image')
+        && $('.face-modal .face-status').textContent === 'Aktiv' && window.__npFaceOptions?.preview === true,
       img ? `${img.style.transform} · ${$('.face-modal .face-status').textContent}` : 'no dialog');
+      // Where do "up" and "right" of the scene end up on screen? The app says: turn the raw picture by R degrees
+      // clockwise to stand upright. On the raw picture the scene's up is then up turned back by R (2.5.0 had it upside down).
+      const uprightProblems = [];
+      for (const rot of [0, 90, 180, 270]) {
+        window.__npFacePreview('data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7', rot);
+        const m = new DOMMatrix(img.style.transform);
+        const back = new DOMMatrix().rotate(-rot);
+        const onScreen = (x, y) => {
+          const raw = back.transformPoint(new DOMPoint(x, y));
+          const p = m.transformPoint(raw);
+          const o = m.transformPoint(new DOMPoint(0, 0));
+          return [Math.round(p.x - o.x), Math.round(p.y - o.y)].map((v) => Math.sign(v));
+        };
+        const up = onScreen(0, -100).join();
+        const right = onScreen(100, 0).join();
+        if (up !== '0,-1' || right !== '-1,0') uprightProblems.push(`${rot}°: up → ${up}, right → ${right} (${img.style.transform})`);
+        const box = img.parentElement.getBoundingClientRect();
+        const r = img.getBoundingClientRect();
+        if (r.width > box.width + 1 || r.height > box.height + 1) uprightProblems.push(`${rot}°: ${Math.round(r.width)}×${Math.round(r.height)} does not fit ${Math.round(box.width)}×${Math.round(box.height)}`);
+      }
+      check('… the picture stands upright for every rotation (up stays up), mirrored like a mirror, seen whole',
+        !uprightProblems.length, uprightProblems.join(' · '));
       await waitFor(() => /ML Kit \(Android\) · \d+ ms pro Bild/.test(($('.face-modal .face-info') || {}).textContent || ''), 3000, 'info').catch(() => {});
       check('… says it is ML Kit and how long a picture takes', /ML Kit \(Android\) · 9 ms pro Bild/.test(($('.face-modal .face-info') || {}).textContent || ''),
         ($('.face-modal .face-info') || {}).textContent);
