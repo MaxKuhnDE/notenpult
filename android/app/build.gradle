@@ -19,6 +19,10 @@ android {
         targetSdk 34
         versionCode vMajor * 10000 + vMinor * 100 + vPatch
         versionName pkg.version
+        // ML Kit (face detection) brings native code: only what Android tablets use
+        ndk {
+            abiFilters 'armeabi-v7a', 'arm64-v8a'
+        }
     }
 
     signingConfigs {
@@ -53,6 +57,9 @@ android {
 }
 
 dependencies {
+    // Turning pages by face (FaceTracker): Google ML Kit face detection, model bundled in the APK – works offline,
+    // without Google Play services; replaces MediaPipe in the WebView, which was too heavy for older tablets.
+    implementation 'com.google.mlkit:face-detection:16.1.7'
     testImplementation 'junit:junit:4.13.2'
     // Android's own org.json is only a stub in unit tests (LanTest)
     testImplementation 'org.json:json:20240303'

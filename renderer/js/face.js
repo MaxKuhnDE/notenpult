@@ -105,9 +105,11 @@ const ls = {
   },
 };
 
-// Android: always the CPU. On older tablets (Galaxy Tab S2, WebView ≤ 95) setting up the GPU detector does not fail
-// with an error – it takes the whole app down while "Gesichtserkennung wird geladen …" is shown (2.4.0).
-const ANDROID = !!window.NotenpultAndroid;
+// Android: the app detects faces itself (FaceTracker.java: front camera + ML Kit, native code). MediaPipe as
+// WebAssembly needed more than 500 MB while loading in the tablet's old WebView and ended the app (Galaxy Tab S2).
+const bridge = window.NotenpultAndroid || null;
+const NATIVE = !!(bridge && typeof bridge.faceStart === 'function');
+const ANDROID = !!bridge;
 let forceCpu = ANDROID || ls.get(CPU_ONLY) === '1'; // GPU not tried (Android, or it failed here before)
 let delegateInUse = null; // 'GPU' | 'CPU' – shown in the test dialog
 window.__npFaceDelegate = () => delegateInUse; // for the tests (test/android.js)
@@ -230,7 +232,110 @@ export function feedFrame(f, now = performance.now()) {
  * Starts the camera and calls onAction('next' | 'prev'). onFrame(features) and onStatus(text, ok)
  * are for the test dialog. Returns { stop(), video }.
  */
-export function startFaceControl({
+export function startFaceControl(opts = {}) {
+  if (NATIVE) return startNativeFaceControl(opts);
+  if (ANDROID) {
+    // an Android app without the native detection: MediaPipe is not in the APK (it would not run there anyway)
+    const control = { video: h('div.face-video'), stop() {}, manualUntil: 0 };
+    setTimeout(() => (opts.onStatus || (() => {}))('Blättern per Gesicht gibt es in dieser App-Version nicht.', false), 0);
+    return control;
+  }
+  return startMediapipeFaceControl(opts);
+}
+
+// ---------- Android: native detection (FaceTracker.java) ----------
+
+let nativeOn = '';
+let nativeCost = 0;
+let nativeFrames = 0;
+let nativeLastInfo = 0;
+
+/** Asks the app for the camera (or stops it) – once for all controllers; restarts when the options change. */
+function syncNative() {
+  const list = [...controllers].filter((c) => c.native);
+  if (!list.length) {
+    if (nativeOn) bridge.faceStop();
+    nativeOn = '';
+    delegateInUse = null;
+    updateGuard();
+    return;
+  }
+  const options = JSON.stringify({
+    gesture: db.settings.faceGesture,
+    preview: list.some((c) => c.wantsPreview),
+    intervalMs: ls.get(SLOW) ? CPU_SLOW_FRAME_MS : CPU_FRAME_MS,
+  });
+  if (options === nativeOn) return;
+  nativeOn = options;
+  delegateInUse = 'ML Kit';
+  updateGuard();
+  bridge.faceStart(options);
+}
+
+if (NATIVE) {
+  // the app calls these (MainActivity → FaceTracker.Listener)
+  window.__npFaceFrame = (f, costMs) => {
+    const now = performance.now();
+    nativeCost += Number(costMs) || 0;
+    nativeFrames += 1;
+    const info = now - nativeLastInfo > 1000 ? `ML Kit (Android) · ${Math.round(nativeCost / nativeFrames)} ms pro Bild` : null;
+    if (info) {
+      nativeLastInfo = now;
+      nativeCost = 0;
+      nativeFrames = 0;
+    }
+    for (const c of controllers) {
+      if (!c.native) continue;
+      if (info) c.onInfo(info);
+      if (!(c.manualUntil > now)) c.feed(f || null, now);
+    }
+  };
+  window.__npFaceStatus = (text, ok) => {
+    for (const c of controllers) if (c.native) c.onStatus(text, ok);
+  };
+  window.__npFacePreview = (url, rotation) => {
+    for (const c of controllers) {
+      if (!c.native || !c.wantsPreview) continue;
+      c.video.src = url;
+      // the camera's raw picture: turned upright and mirrored like a mirror (front camera)
+      c.video.style.transform = `rotate(${Number(rotation) || 0}deg) scaleX(-1)`;
+    }
+  };
+}
+
+function startNativeFaceControl({
+  onAction, onFrame = () => {}, onStatus = () => {}, onInfo = () => {}, preview = false,
+} = {}) {
+  const detector = createGestureDetector({
+    gesture: db.settings.faceGesture, sensitivity: db.settings.faceSensitivity, swap: db.settings.faceSwap,
+  });
+  const video = h('img.face-video.native', { alt: '' });
+  const control = {
+    native: true,
+    wantsPreview: !!preview,
+    video,
+    manualUntil: 0,
+    onStatus,
+    onInfo,
+    feed(f, now) {
+      onFrame(f);
+      const act = detector.update(f, now);
+      if (act) onAction(act);
+    },
+    stop() {
+      if (!controllers.delete(control)) return;
+      syncNative();
+    },
+  };
+  controllers.add(control);
+  onStatus('Kamera wird gestartet …', true);
+  syncNative();
+  return control;
+}
+
+// ---------- Windows (and the browser): MediaPipe ----------
+
+function startMediapipeFaceControl({
   onAction, onFrame = () => {}, onStatus = () => {}, onInfo = () => {},
 } = {}) {
   const detector = createGestureDetector({
@@ -367,6 +472,7 @@ export function openFaceTest() {
   const action = h('div.face-action', null, ' ');
   let flash = 0;
   const control = startFaceControl({
+    preview: true,
     onStatus: (text, ok) => {
       status.textContent = text;
       status.classList.toggle('error', !ok);
@@ -377,7 +483,7 @@ export function openFaceTest() {
         fill(values, h('span.muted', null, 'Kein Gesicht im Bild'));
         return;
       }
-      const pct = (v) => `${Math.round(v * 100)} %`;
+      const pct = (v) => (typeof v === 'number' ? `${Math.round(v * 100)} %` : '–'); // – : not needed for this gesture
       fill(values,
         h('span', null, `Kopf: ${f.yaw > 0 ? '+' : ''}${Math.round(f.yaw)}°`),
         h('span', null, `Mund: ${pct(f.jaw)}`),

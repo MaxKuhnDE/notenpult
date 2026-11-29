@@ -354,11 +354,16 @@ Kamerazugriff. Gilt nur für dieses Gerät.
 Der Testdialog zeigt unten, womit erkannt wird (GPU oder CPU) und wie lange ein Bild dauert – auf älteren Tablets
 rechnet meist die CPU. Für eine gute Erkennung sollte das ganze Gesicht im Bild sein, nicht nur der obere Rand.
 
-Auf Android rechnet die Erkennung immer auf der CPU – auf älteren Tablets (z. B. Galaxy Tab S2) beendet schon der
-Versuch mit der GPU die App. Auf der CPU arbeitet die Erkennung mit einem kleineren Bild und höchstens 8 Bildern pro Sekunde, damit das Tablet
-nicht überlastet. Wird die App trotzdem beim Erkennen beendet, merkt sie das beim nächsten Start: War es die GPU,
-rechnet sie ab dann mit der CPU; war es die CPU, schaltet sie „Blättern per Gesicht“ aus (wieder einschaltbar,
-dann mit 5 Bildern pro Sekunde) und sagt Bescheid.
+**Android** erkennt das Gesicht in der App selbst: Frontkamera und Googles **ML Kit** (das Modell steckt in der App,
+es braucht kein Internet und keine Google-Dienste, kein Bild verlässt das Gerät). Das ist viel sparsamer als die
+Erkennung im Browser-Teil, die auf älteren Tablets wie dem Galaxy Tab S2 beim Laden über 500 MB Speicher brauchte
+und die App beendete. Erkannt wird höchstens 8-mal pro Sekunde, und nur, was die Geste braucht (Kopf drehen: nur
+die Kopfdrehung; Zwinkern: die Augen; Mund: die Lippen). Der Testdialog zeigt „Erkennung: ML Kit (Android) · … ms
+pro Bild“.
+
+**Windows** nutzt MediaPipe (GPU, sonst CPU). Wird die App beim Erkennen trotzdem einmal beendet, merkt sie das beim
+nächsten Start: War es die GPU, rechnet sie ab dann mit der CPU; sonst schaltet sie „Blättern per Gesicht“ aus
+(wieder einschaltbar, dann mit 5 Bildern pro Sekunde) und sagt Bescheid.
 
 ## Stimmgerät
 
