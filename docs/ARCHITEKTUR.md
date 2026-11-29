@@ -155,7 +155,8 @@ Verlangsamung ab. Was dafür sorgt, dass es schnell bleibt:
   kopiert von `scripts/mediapipe.js`), GPU mit Rückfall auf CPU. Aus Blendshapes (`jawOpen`, `eyeBlink…`) und der
   Kopfdrehung (Transformationsmatrix) macht `createGestureDetector` mit Haltezeit, Rückkehr zur Ausgangshaltung
   und Pause „weiter“/„zurück“. MediaPipes Startmeldungen werden aus der Konsole gefiltert. Scheitert die GPU beim
-  Erkennen dreimal hintereinander, lädt `face.js` neu auf der CPU. Auf der CPU bekommt `detectForVideo` eine
+  Erkennen dreimal hintereinander, lädt `face.js` neu auf der CPU. Auf Android (`window.NotenpultAndroid`) wird die
+  GPU gar nicht erst versucht: Auf dem Tab S2 (WebView 95) beendete schon das Einrichten des GPU-Detektors die App. Auf der CPU bekommt `detectForVideo` eine
   224 px breite Kopie (Canvas) und der Takt richtet sich nach der Rechenzeit (mindestens 125 ms, 200 ms nach einem
   Absturz). Absturz-Wächter: Solange erkannt wird, steht in `localStorage` `np-face-guard` = GPU/CPU (im
   Hintergrund und beim normalen Schließen nicht); `recoverFromCrash()` beim Start wertet ihn aus

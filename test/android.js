@@ -238,6 +238,8 @@
       await waitFor(() => $('.face-pill') && !$('.face-pill').classList.contains('loading'), 30000, 'face control').catch(() => {});
       check('face control runs (MediaPipe, camera)', !!$('.face-pill') && !$('.face-pill').classList.contains('error')
         && !$('.face-pill').classList.contains('loading'), ($('.face-pill') || {}).title);
+      check('on Android the detector always runs on the CPU (the GPU set-up crashed the Tab S2)', window.__npFaceDelegate?.() === 'CPU',
+        String(window.__npFaceDelegate?.()));
       db.settings.faceTurns = false;
       store.commit('settings');
       // 2.2: the metronome on the sheet ticks in the old WebView too
