@@ -83,6 +83,28 @@ window.NotenpultAndroid = {
   keepAwake(on) {
     window.__npAwake = on;
   },
+  // Turning pages by face natively (FaceTracker.java): here the "camera" sends what window.__npTestFace returns.
+  faceAvailable: () => true,
+  faceStart(options) {
+    const o = JSON.parse(options);
+    window.__npFaceOptions = o;
+    window.__npFaceStarts = (window.__npFaceStarts || 0) + 1;
+    clearInterval(window.__npFaceTimer);
+    setTimeout(() => window.__npFaceStatus && window.__npFaceStatus('Aktiv', true), 20);
+    if (o.preview) {
+      setTimeout(() => window.__npFacePreview && window.__npFacePreview(
+        'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7', 270), 40);
+    }
+    window.__npFaceTimer = setInterval(() => {
+      const f = typeof window.__npTestFace === 'function' ? window.__npTestFace() : { yaw: 0 };
+      if (window.__npFaceFrame) window.__npFaceFrame(f, 9);
+    }, o.intervalMs || 125);
+  },
+  faceStop() {
+    clearInterval(window.__npFaceTimer);
+    window.__npFaceTimer = null;
+    window.__npFaceStops = (window.__npFaceStops || 0) + 1;
+  },
   setFullscreen(on) {
     window.__npFullscreen = on;
   },

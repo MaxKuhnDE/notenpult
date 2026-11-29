@@ -56,7 +56,8 @@ async function main() {
   for (const f of ['pdf.min.js', 'pdf.worker.min.js']) fs.copyFileSync(path.join(pdfjs, 'legacy', 'build', f), path.join(vendor, f));
   fs.copyFileSync(path.join(pdfjs, 'LICENSE'), path.join(vendor, 'LICENSE'));
   fs.cpSync(path.join(pdfjs, 'cmaps'), path.join(vendor, 'cmaps'), { recursive: true });
-  require('./mediapipe').copyMediapipe(path.join(out, 'vendor', 'mediapipe'));
+  // No MediaPipe on Android: the app detects faces natively (FaceTracker.java, ML Kit) – the WebAssembly version
+  // needed more than 500 MB while loading in the tablet's WebView and ended the app (Galaxy Tab S2, 2.4).
   fs.cpSync(path.join(pdfjs, 'standard_fonts'), path.join(vendor, 'standard_fonts'), { recursive: true });
 
   const shim = {
@@ -92,7 +93,7 @@ async function main() {
   fs.copyFileSync(path.join(__dirname, 'android', 'boot.js'), path.join(out, 'boot.js'));
 
   let html = fs.readFileSync(path.join(root, 'renderer', 'index.html'), 'utf8');
-  // WebAssembly (MediaPipe for page turns by face) needs a CSP that allows compiling it. Chrome 97+
+  // WebAssembly (pdf.js: JPEG 2000, JBIG2 and colour profiles in scanned sheets) needs a CSP that allows compiling it. Chrome 97+
   // knows 'wasm-unsafe-eval' (Windows uses that); the tablet's WebView (Android 5 → Chrome ≤ 95) only
   // accepts 'unsafe-eval' – without it: "Wasm code generation disallowed by embedder". Scripts still
   // come only from the app itself, and pdf.js runs with isEvalSupported: false (render.js).

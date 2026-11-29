@@ -155,8 +155,14 @@ Verlangsamung ab. Was dafür sorgt, dass es schnell bleibt:
   kopiert von `scripts/mediapipe.js`), GPU mit Rückfall auf CPU. Aus Blendshapes (`jawOpen`, `eyeBlink…`) und der
   Kopfdrehung (Transformationsmatrix) macht `createGestureDetector` mit Haltezeit, Rückkehr zur Ausgangshaltung
   und Pause „weiter“/„zurück“. MediaPipes Startmeldungen werden aus der Konsole gefiltert. Scheitert die GPU beim
-  Erkennen dreimal hintereinander, lädt `face.js` neu auf der CPU. Auf Android (`window.NotenpultAndroid`) wird die
-  GPU gar nicht erst versucht: Auf dem Tab S2 (WebView 95) beendete schon das Einrichten des GPU-Detektors die App. Auf der CPU bekommt `detectForVideo` eine
+  Erkennen dreimal hintereinander, lädt `face.js` neu auf der CPU.
+- Android (2.5): kein MediaPipe. `FaceTracker.java` öffnet die Frontkamera (`android.hardware.Camera`, ab Android 5,
+  Vorschau ≈ 480 × 360 NV21 auf einem eigenen Thread) und gibt höchstens alle 125 ms (200 ms nach einem Absturz)
+  ein Bild an ML Kit Face Detection (gebündeltes Modell, `PERFORMANCE_MODE_FAST`; Augen nur für „Zwinkern“, Lippen-
+  Konturen nur für „Mund“). Daraus werden dieselben Werte wie bei MediaPipe (`yaw`, `jaw`, `blinkL/R`) und über
+  `window.__npFaceFrame` an `face.js` gegeben; der Gesten-Detektor ist derselbe. `faceStart/faceStop` im Bridge,
+  Testdialog-Bild als kleines JPEG (`__npFacePreview`). Gemessen (Chromium 93, ähnlich dem WebView des Tab S2):
+  MediaPipe brauchte beim Laden 565 MB im Seiten-Prozess (Chromium 144: 206 MB) und 70 ms pro Bild am PC. Auf der CPU bekommt `detectForVideo` eine
   224 px breite Kopie (Canvas) und der Takt richtet sich nach der Rechenzeit (mindestens 125 ms, 200 ms nach einem
   Absturz). Absturz-Wächter: Solange erkannt wird, steht in `localStorage` `np-face-guard` = GPU/CPU (im
   Hintergrund und beim normalen Schließen nicht); `recoverFromCrash()` beim Start wertet ihn aus

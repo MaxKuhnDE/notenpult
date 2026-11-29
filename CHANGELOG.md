@@ -5,6 +5,16 @@ Versionen nach [Semantic Versioning](https://semver.org/lang/de/).
 
 ## [Unreleased]
 
+## [2.5.0] – 2026-11-29
+
+### Geändert
+- **Android: Blättern per Gesicht läuft jetzt in der App selbst** (Frontkamera + Google ML Kit, Modell in der App,
+  offline, ohne Google-Dienste) statt als MediaPipe im Browser-Teil. Gemessen im Chromium des Tablets brauchte
+  MediaPipe beim Laden über 500 MB Speicher – auf dem Galaxy Tab S2 ruckelte das Gerät, ging in den Standby und
+  beendete die App. ML Kit braucht nur einen Bruchteil, erkennt höchstens 8-mal pro Sekunde und nur, was die Geste
+  braucht. Der Testdialog zeigt das Bild aus der App und „ML Kit (Android) · … ms pro Bild“.
+- Die Android-App enthält kein MediaPipe mehr. Windows bleibt bei MediaPipe.
+
 ## [2.4.1] – 2026-11-29
 
 ### Behoben

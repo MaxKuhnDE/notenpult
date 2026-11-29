@@ -23,6 +23,7 @@ import android.provider.OpenableColumns;
 import android.provider.Settings;
 import android.util.Log;
 import android.view.KeyEvent;
+import android.view.Surface;
 import android.view.View;
 import android.view.WindowManager;
 import android.webkit.ConsoleMessage;
@@ -126,6 +127,8 @@ public class MainActivity extends Activity {
     private final SecureRandom random = new SecureRandom();
     private WebView web;
     private boolean webGone; // the page's process ended (Android 8+): the activity starts over
+    private FaceTracker face; // turning pages by face, natively (FaceTracker), made on first use
+    private String pendingFaceOptions; // waiting for the camera permission
     private File root;
     private File dataDir;
     private File sheetDir;
@@ -207,7 +210,14 @@ public class MainActivity extends Activity {
     protected void onPause() {
         // Android may end the app while it is in the background: write pending changes now.
         if (!webGone) web.evaluateJavascript("window.__npFlush && window.__npFlush()", null);
+        if (face != null) face.suspend(); // other apps may want the camera now
         super.onPause();
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        if (face != null) face.resume();
     }
 
     @Override
@@ -263,9 +273,17 @@ public class MainActivity extends Activity {
     @Override
     public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] results) {
         super.onRequestPermissionsResult(requestCode, permissions, results);
-        if (requestCode != REQ_MEDIA || pendingMedia == null) return;
         boolean all = results.length > 0;
         for (int r : results) all &= r == PackageManager.PERMISSION_GRANTED;
+        if (requestCode == REQ_FACE) {
+            String options = pendingFaceOptions;
+            pendingFaceOptions = null;
+            if (options == null) return;
+            if (all) faceTracker().start(options);
+            else faceStatus("Kein Zugriff auf die Kamera – bitte in den Einstellungen des Geräts für Notenpult erlauben.", false);
+            return;
+        }
+        if (requestCode != REQ_MEDIA || pendingMedia == null) return;
         if (all) pendingMedia.grant(pendingGrant);
         else pendingMedia.deny();
         pendingMedia = null;
@@ -297,6 +315,7 @@ public class MainActivity extends Activity {
         abortSession();
         lan.execute(this::stopHost);
         lan.shutdown();
+        if (face != null) face.destroy();
         if (!webGone) web.destroy();
         super.onDestroy();
     }
@@ -378,7 +397,86 @@ public class MainActivity extends Activity {
 
     // ---------- bridge: window.NotenpultAndroid ----------
 
+    // ---------- turning pages by face, natively (FaceTracker: front camera + ML Kit) ----------
+
+    private static final int REQ_FACE = 8;
+
+    private FaceTracker faceTracker() {
+        if (face == null) {
+            face = new FaceTracker(new FaceTracker.Listener() {
+                @Override
+                public void onStatus(String text, boolean ok) {
+                    faceStatus(text, ok);
+                }
+
+                @Override
+                public void onFrame(JSONObject features, long costMs) {
+                    pageJs("window.__npFaceFrame && window.__npFaceFrame(" + (features == null ? "null" : features.toString()) + ", " + costMs + ")");
+                }
+
+                @Override
+                public void onPreview(String jpegDataUrl, int rotation) {
+                    pageJs("window.__npFacePreview && window.__npFacePreview(" + JSONObject.quote(jpegDataUrl) + ", " + rotation + ")");
+                }
+            }, this::displayDegrees);
+        }
+        return face;
+    }
+
+    private int displayDegrees() {
+        switch (getWindowManager().getDefaultDisplay().getRotation()) {
+            case Surface.ROTATION_90:
+                return 90;
+            case Surface.ROTATION_180:
+                return 180;
+            case Surface.ROTATION_270:
+                return 270;
+            default:
+                return 0;
+        }
+    }
+
+    private void faceStatus(String text, boolean ok) {
+        pageJs("window.__npFaceStatus && window.__npFaceStatus(" + JSONObject.quote(text) + ", " + ok + ")");
+    }
+
+    private void startFace(String options) {
+        if (Build.VERSION.SDK_INT >= 23 && checkSelfPermission(Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) {
+            pendingFaceOptions = options;
+            requestPermissions(new String[] {Manifest.permission.CAMERA}, REQ_FACE);
+            return;
+        }
+        faceTracker().start(options);
+    }
+
+    /** Runs a bit of JavaScript in the page (from any thread). */
+    private void pageJs(String js) {
+        runOnUiThread(() -> {
+            if (!webGone) web.evaluateJavascript(js, null);
+        });
+    }
+
     private final class Bridge {
+        /** The page asks: is there a native face detection? (face.js uses it instead of MediaPipe.) */
+        @JavascriptInterface
+        public boolean faceAvailable() {
+            return true;
+        }
+
+        /** Starts the front camera and ML Kit; options JSON: { gesture, preview, intervalMs }. */
+        @JavascriptInterface
+        public void faceStart(String options) {
+            runOnUiThread(() -> startFace(options));
+        }
+
+        @JavascriptInterface
+        public void faceStop() {
+            runOnUiThread(() -> {
+                pendingFaceOptions = null;
+                if (face != null) face.stop();
+            });
+        }
+
         @JavascriptInterface
         public String loadDb() {
             return readTextOrNull(dbFile);

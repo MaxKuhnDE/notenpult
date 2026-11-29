@@ -227,21 +227,33 @@
       await pagesReady();
       check('its sheet opens', ink($('.viewer .page canvas.sheet')) > 0.01);
 
-      // ---------- 2.1 in the tablet's Chromium: face control (MediaPipe) and tuner ----------
-      // Electron 14 does not apply the CSP to WebAssembly, the real WebView (Chrome ≤ 95) does: without
-      // 'unsafe-eval' MediaPipe fails there with "Wasm code generation disallowed by embedder" (2.1.0).
+      // ---------- 2.1 in the tablet's Chromium: tuner, metronome; 2.5: face control natively ----------
+      // Electron 14 does not apply the CSP to WebAssembly, the real WebView (Chrome ≤ 95) does: pdf.js decodes
+      // JPEG 2000 / JBIG2 with WebAssembly, and Chrome < 97 only knows 'unsafe-eval' for it.
       const csp = (document.querySelector('meta[http-equiv="Content-Security-Policy"]') || {}).content || '';
       check('the WebView may compile WebAssembly (\'unsafe-eval\', Chrome < 97 knows nothing else)',
         /script-src[^;]*'unsafe-eval'/.test(csp) && !/wasm-unsafe-eval/.test(csp), csp);
+      // 2.5: no MediaPipe in the WebView any more (more than 500 MB while loading – the Galaxy Tab S2 ended the app)
+      let videoAsked = 0;
+      const gum = navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices);
+      navigator.mediaDevices.getUserMedia = (c) => {
+        if (c && c.video) videoAsked += 1;
+        return gum(c);
+      };
+      const mpThere = await fetch('vendor/mediapipe/vision_bundle.mjs').then((r) => r.ok).catch(() => false);
+      check('the Android bundle has no MediaPipe', !mpThere);
       db.settings.faceTurns = true;
       store.commit('settings');
-      await waitFor(() => $('.face-pill') && !$('.face-pill').classList.contains('loading'), 30000, 'face control').catch(() => {});
-      check('face control runs (MediaPipe, camera)', !!$('.face-pill') && !$('.face-pill').classList.contains('error')
-        && !$('.face-pill').classList.contains('loading'), ($('.face-pill') || {}).title);
-      check('on Android the detector always runs on the CPU (the GPU set-up crashed the Tab S2)', window.__npFaceDelegate?.() === 'CPU',
-        String(window.__npFaceDelegate?.()));
+      await waitFor(() => $('.face-pill') && !$('.face-pill').classList.contains('loading'), 8000, 'face control').catch(() => {});
+      check('face control runs natively (FaceTracker + ML Kit), the page does not open the camera itself',
+        !!$('.face-pill') && !$('.face-pill').classList.contains('error') && window.__npFaceDelegate?.() === 'ML Kit' && videoAsked === 0
+        && !!window.__npFaceTimer && window.__npFaceOptions?.gesture === 'head' && window.__npFaceOptions?.preview === false,
+      `${($('.face-pill') || {}).title} · ${window.__npFaceDelegate?.()} · ${JSON.stringify(window.__npFaceOptions)} · camera asked ${videoAsked}`);
+      check('… at most 8 pictures a second', window.__npFaceOptions?.intervalMs >= 125, JSON.stringify(window.__npFaceOptions));
       db.settings.faceTurns = false;
       store.commit('settings');
+      await sleep(100);
+      check('switched off: the app lets go of the camera', !window.__npFaceTimer && !$('.face-pill'));
       // 2.2: the metronome on the sheet ticks in the old WebView too
       $('.v-bar .metronome-tool').click();
       const mt = await waitFor(() => $('.sheet-metronome'), 3000, 'metronome').catch(() => null);
@@ -250,6 +262,29 @@
       check('metronome on the sheet: shown and ticking', !!mt && mt.classList.contains('running') && Number(mt.dataset.beats) >= 2,
         mt ? `${mt.className} · ${mt.dataset.beats}` : 'missing');
       $('.v-bar .metronome-tool').click();
+      window.__npBack();
+      // the test dialog: picture from the app, a head turn shows "Weiter"
+      $('.topbar .icon-btn:last-child').click();
+      const testBtn = await waitFor(() => byText('.settings-modal .btn', 'Testen'), 5000, 'settings').catch(() => null);
+      if (testBtn) testBtn.click();
+      const img = await waitFor(() => $('.face-modal img.face-video'), 3000, 'face test').catch(() => null);
+      await waitFor(() => img && img.src.startsWith('data:image') && $('.face-modal .face-status').textContent === 'Aktiv', 3000, 'preview').catch(() => {});
+      check('test dialog: picture from the app (turned upright, mirrored), "Aktiv"', !!img && img.src.startsWith('data:image')
+        && img.style.transform.includes('rotate(270deg)') && $('.face-modal .face-status').textContent === 'Aktiv' && window.__npFaceOptions?.preview === true,
+      img ? `${img.style.transform} · ${$('.face-modal .face-status').textContent}` : 'no dialog');
+      await waitFor(() => /ML Kit \(Android\) · \d+ ms pro Bild/.test(($('.face-modal .face-info') || {}).textContent || ''), 3000, 'info').catch(() => {});
+      check('… says it is ML Kit and how long a picture takes', /ML Kit \(Android\) · 9 ms pro Bild/.test(($('.face-modal .face-info') || {}).textContent || ''),
+        ($('.face-modal .face-info') || {}).textContent);
+      window.__npTestFace = () => ({ yaw: 32 });
+      await waitFor(() => $('.face-modal .face-action.show'), 3000, 'action').catch(() => {});
+      check('… head turned: "Weiter"', ($('.face-modal .face-action') || {}).textContent === 'Weiter ▶', ($('.face-modal .face-action') || {}).textContent);
+      check('… values for other gestures are not measured: "–"', /Mund: –/.test(($('.face-modal .face-values') || {}).textContent || ''),
+        ($('.face-modal .face-values') || {}).textContent);
+      window.__npTestFace = null;
+      const stops = window.__npFaceStops || 0;
+      if (byText('.modal .btn', 'Fertig')) byText('.modal .btn', 'Fertig').click();
+      await sleep(150);
+      check('closing the test: camera off', (window.__npFaceStops || 0) > stops && !window.__npFaceTimer);
       window.__npBack();
       $('.topbar .tuner-btn').click();
       await waitFor(() => $('.tuner-status') && $('.tuner-status').textContent !== 'Mikrofon wird gestartet …', 8000, 'tuner').catch(() => {});
