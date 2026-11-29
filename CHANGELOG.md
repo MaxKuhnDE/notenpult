@@ -5,6 +5,14 @@ Versionen nach [Semantic Versioning](https://semver.org/lang/de/).
 
 ## [Unreleased]
 
+## [2.4.1] – 2026-11-29
+
+### Behoben
+- **Android: App stürzte beim Laden der Gesichtserkennung ab** („Gesichtserkennung wird geladen …“, erst Ruckeln,
+  dann zu – Galaxy Tab S2). Schuld war schon der Versuch, die Erkennung auf der Grafikeinheit (GPU) einzurichten:
+  Auf älteren Tablets scheitert das nicht mit einer Fehlermeldung, sondern beendet die App. Auf Android rechnet die
+  Erkennung jetzt immer auf der CPU (sparsam, seit 2.3.1).
+
 ## [2.4.0] – 2026-11-28
 
 ### Geändert

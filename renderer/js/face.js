@@ -105,8 +105,12 @@ const ls = {
   },
 };
 
-let forceCpu = ls.get(CPU_ONLY) === '1'; // set when the GPU path failed (now or on an earlier start)
+// Android: always the CPU. On older tablets (Galaxy Tab S2, WebView ≤ 95) setting up the GPU detector does not fail
+// with an error – it takes the whole app down while "Gesichtserkennung wird geladen …" is shown (2.4.0).
+const ANDROID = !!window.NotenpultAndroid;
+let forceCpu = ANDROID || ls.get(CPU_ONLY) === '1'; // GPU not tried (Android, or it failed here before)
 let delegateInUse = null; // 'GPU' | 'CPU' – shown in the test dialog
+window.__npFaceDelegate = () => delegateInUse; // for the tests (test/android.js)
 
 /** MediaPipe writes its start-up notes as console errors; they are no errors. */
 let quiet = false;
