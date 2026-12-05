@@ -34,7 +34,7 @@ final class LanApply {
         File annDir = new File(dataDir, "Anmerkungen");
         // Everything the new library needs must be here before anything changes.
         for (String f : keep) {
-            if (!Lan.SAFE_FILE.matcher(f).matches() || !new File(sheets, f).isFile()) throw new IOException("Notendatei fehlt: " + f);
+            if (!Lan.SAFE_FILE.matcher(f).matches() || !new File(sheets, f).isFile()) throw new Lan.LanException("missing", "Notendatei fehlt: " + f);
         }
         File backup = new File(dataDir, "_vor-abgleich");
         Preset.deleteRecursively(backup);

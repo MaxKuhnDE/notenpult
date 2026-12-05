@@ -127,7 +127,7 @@ async function startHost({
     socket.setTimeout(60000, () => socket.destroy());
     serve(socket)
       .catch((err) => {
-        if (err.code !== 'closed') onEvent({ type: 'error', message: err.message });
+        if (err.code !== 'closed') onEvent({ type: 'error', message: err.message, code: err.code });
       })
       .finally(() => {
         if (active === socket) active = null;

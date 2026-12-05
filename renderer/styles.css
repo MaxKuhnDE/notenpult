@@ -299,6 +299,8 @@ body.viewer-open #app { visibility: hidden; }
   font-variant-numeric: tabular-nums;
 }
 .lan-error { color: var(--danger); font-weight: 600; }
+.lan-error-code { margin-top: 6px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.lan-error-detail { overflow-wrap: anywhere; }
 .lan-manual { display: flex; gap: 8px; }
 .lan-manual .text-input { flex: 1; min-width: 0; }
 .lan-actions { justify-content: flex-end; margin-top: 12px; }

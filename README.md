@@ -452,6 +452,12 @@ ersetzt (unter Windows bleibt es in
 `_vor-import` erhalten). Das funktioniert in beide Richtungen, also auch, um Anmerkungen vom Tablet zurück auf
 den PC zu holen.
 
+### Fehlercodes
+
+Jede Fehlermeldung trägt einen kurzen Code wie **NP-D01** (W = WLAN, D = Dateien/Speicher, K = Kamera,
+X = Sonstiges). Bei einem Problem einfach den Code oder ein Foto der Meldung schicken. Was jeder Code bedeutet
+und was hilft: [docs/FEHLERCODES.md](docs/FEHLERCODES.md).
+
 ## Entwicklung
 
 Voraussetzungen: Windows, [Node.js](https://nodejs.org/) 22.12 oder neuer.

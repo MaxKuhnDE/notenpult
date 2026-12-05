@@ -280,7 +280,7 @@ public class MainActivity extends Activity {
             pendingFaceOptions = null;
             if (options == null) return;
             if (all) faceTracker().start(options);
-            else faceStatus("Kein Zugriff auf die Kamera – bitte in den Einstellungen des Geräts für Notenpult erlauben.", false);
+            else faceStatus("Kein Zugriff auf die Kamera – bitte in den Einstellungen des Geräts für Notenpult erlauben. (Fehler NP-K02)", false);
             return;
         }
         if (requestCode != REQ_MEDIA || pendingMedia == null) return;

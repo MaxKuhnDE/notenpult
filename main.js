@@ -11,6 +11,7 @@ const { registerUpdater } = require('./updater');
 const { exportPreset, importPreset } = require('./preset');
 const { registerLan } = require('./lan/ipc');
 const { registerHardwareKeys } = require('./hwkeys');
+const { writeAtomic: writeAtomicFile } = require('./fsutil');
 
 const HOST = 'notenpult';
 // Tests can serve another web root (e.g. the Android bundle in android/app/src/main/assets/www).
@@ -113,32 +114,9 @@ async function detectGoogleDrive() {
 
 // ---------- file helpers ----------
 
-const writeQueues = new Map();
-
-/** Writes via temp file + rename; writes to the same file are serialized. */
+/** Writes via temp file + rename (fsutil.js: retries while Windows holds the file); writes to the same file are serialized. */
 function writeAtomic(file, text) {
-  const prev = writeQueues.get(file) || Promise.resolve();
-  const next = prev.catch(() => {}).then(async () => {
-    await fsp.mkdir(path.dirname(file), { recursive: true });
-    const tmp = `${file}.tmp`;
-    await fsp.writeFile(tmp, text, 'utf8');
-    for (let attempt = 0; ; attempt++) {
-      try {
-        await fsp.rename(tmp, file);
-        return;
-      } catch (err) {
-        // Virus scanners / cloud sync can briefly lock the target on Windows.
-        if (attempt >= 4) {
-          await fsp.writeFile(file, text, 'utf8');
-          await fsp.rm(tmp, { force: true });
-          return;
-        }
-        await new Promise((r) => setTimeout(r, 60 * (attempt + 1)));
-      }
-    }
-  });
-  writeQueues.set(file, next);
-  return next.then(() => true);
+  return writeAtomicFile(file, text).then(() => true);
 }
 
 async function readText(file) {

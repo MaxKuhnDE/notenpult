@@ -5,6 +5,21 @@ Versionen nach [Semantic Versioning](https://semver.org/lang/de/).
 
 ## [Unreleased]
 
+## [2.5.2] – 2026-12-05
+
+### Neu
+- **Fehlercodes:** Jede Fehlermeldung trägt jetzt einen kurzen Code wie **NP-D01** (W = WLAN, D = Dateien/Speicher,
+  K = Kamera, X = Sonstiges). Beim Abbruch von „Aus dem WLAN holen“ stehen Code und technische Meldung getrennt
+  unter dem Text. Alle Codes mit Bedeutung und Abhilfe: [docs/FEHLERCODES.md](docs/FEHLERCODES.md).
+
+### Behoben
+- **Windows: „Aus dem WLAN holen“ brach mit „EPERM: operation not permitted, rename …“ ab.** Virenscanner oder
+  Windows-Suche halten eine gerade geschriebene Datei oft kurz fest; dann ließ sie sich nicht ersetzen. Jetzt wartet
+  Notenpult bis zu etwa 3 Sekunden und schreibt die Datei notfalls direkt. Normales Speichern und der WLAN-Abgleich
+  nutzen dafür denselben Weg.
+- Bricht das Übernehmen trotzdem mittendrin ab, werden Bibliothek, Anmerkungen und Notendateien aus „_vor-abgleich“
+  zurückgeholt – „Auf diesem Gerät hat sich nichts geändert“ stimmt damit auch dann.
+
 ## [2.5.1] – 2026-11-29
 
 ### Behoben

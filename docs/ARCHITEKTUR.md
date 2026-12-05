@@ -238,7 +238,20 @@ Ein Gerät teilt (Host, nur lesend), eines holt (Empfänger). Gleiches Protokoll
   und die Liste fehlender Dateien (nicht vorhanden oder andere Größe). Die Dateien landen als `.part` und werden
   erst vollständig umbenannt. `apply.js`/`LanApply.java` prüfen, dass jede gebrauchte Datei da ist, sichern den
   alten Stand nach `_vor-abgleich`, schreiben Anmerkungen und zuletzt `notenpult.json`; danach lädt die
-  Oberfläche neu (wie beim ZIP-Import, Speichern ist solange angehalten).
+  Oberfläche neu (wie beim ZIP-Import, Speichern ist solange angehalten). Scheitert ein Schreiben mittendrin,
+  holt `apply.js` Bibliothek, Anmerkungen und verschobene Notendateien aus `_vor-abgleich` zurück.
+- **Schreiben unter Windows** (`fsutil.js`, für `main.js` und `lan/*`): Temp-Datei mit eigenem Namen + Umbenennen,
+  je Datei nacheinander. Virenscanner, Windows-Suche oder Cloud-Sync halten frische Dateien oft kurz fest →
+  `EPERM`/`EACCES`/`EBUSY` beim Umbenennen: bis zu ≈ 3 s erneut versuchen, dann direkt schreiben.
+
+## Fehlercodes
+
+`renderer/js/errors.js` ordnet Fehlern einen Code zu (`NP-W..` WLAN, `NP-D..` Dateien, `NP-K..` Kamera,
+`NP-X00` unbekannt): nach dem Code des Fehlers (`LanError`/`LanException`, Node-`err.code`), nach einem
+errno-Namen in der Meldung (Android schreibt z. B. „EACCES (Permission denied)“) oder nach dem Text. Die Meldung
+zeigt Text + „Fehler NP-…“, die technische Meldung bleibt als Detail sichtbar. Java-Texte (FaceTracker,
+Kamera-Berechtigung) tragen ihren Code selbst. Jeder Code muss in `docs/FEHLERCODES.md` erklärt sein –
+`test/errors.node.js` prüft das.
 
 ## Android
 
