@@ -144,15 +144,58 @@ const errCode = async (promise) => {
     check('missing sheet file: nothing is changed', (await errCode(applyReceive(recvPaths, {
       db: JSON.stringify(mirror.db), ann: {}, keep: [...mirror.keep, 'fehlt0000.pdf'], mode: 'mirror',
     }))) !== 'ok' && fs.readFileSync(recvPaths.dbFile, 'utf8') === before && fs.existsSync(path.join(recvPaths.filesDir, 'xxxx9999.pdf')));
-    await applyReceive(recvPaths, {
+    // a write fails half way (here: the disk is full when the library is written): everything is put back
+    const realRename = fs.promises.rename;
+    const realWriteFile = fs.promises.writeFile;
+    fs.promises.writeFile = (file, ...rest) => (String(file).startsWith(recvPaths.dbFile)
+      ? Promise.reject(Object.assign(new Error('ENOSPC: no space left on device'), { code: 'ENOSPC' }))
+      : realWriteFile(file, ...rest));
+    const halfway = await errCode(applyReceive(recvPaths, {
       db: JSON.stringify(mirror.db), ann: mirror.ann, keep: mirror.keep, mode: 'mirror',
-    });
+    }));
+    fs.promises.writeFile = realWriteFile;
+    check('a write fails half way: library, annotations and sheet files are as before ("nichts geändert")',
+      halfway === 'ENOSPC' && fs.readFileSync(recvPaths.dbFile, 'utf8') === before
+      && fs.existsSync(path.join(recvPaths.annDir, 'x1.json')) && !fs.existsSync(path.join(recvPaths.annDir, 'p1.json'))
+      && fs.existsSync(path.join(recvPaths.filesDir, 'xxxx9999.pdf')) && fs.readdirSync(recvPaths.annDir).every((f) => !f.endsWith('.tmp')),
+    `${halfway} · ${fs.readdirSync(recvPaths.annDir).join(',')} · ${fs.readdirSync(recvPaths.filesDir).join(',')}`);
+    // Windows (virus scanner, search index) holds the files for a moment: rename fails with EPERM a few times
+    let held = 0;
+    fs.promises.rename = (from, to) => {
+      if (String(to).startsWith(recvPaths.annDir) || String(to) === recvPaths.dbFile) {
+        held += 1;
+        if (held % 4) return Promise.reject(Object.assign(new Error(`EPERM: operation not permitted, rename '${from}' -> '${to}'`), { code: 'EPERM' }));
+      }
+      return realRename(from, to);
+    };
+    const t0 = Date.now();
+    const heldResult = await errCode(applyReceive(recvPaths, {
+      db: JSON.stringify(mirror.db), ann: mirror.ann, keep: mirror.keep, mode: 'mirror',
+    }));
+    fs.promises.rename = realRename;
+    check('Windows holds the files for a moment (EPERM on rename): it waits and the import goes through',
+      heldResult === 'ok' && held >= 8 && fs.readdirSync(recvPaths.annDir).every((f) => !f.endsWith('.tmp')),
+    `${heldResult} · ${held} renames · ${Date.now() - t0} ms`);
     const backup = path.join(recvDir, '_vor-abgleich');
     check('mirror applied: library, annotations, unused files moved to _vor-abgleich', JSON.parse(fs.readFileSync(recvPaths.dbFile, 'utf8')).pieces.length === 3
       && fs.existsSync(path.join(recvPaths.annDir, 'p1.json')) && !fs.existsSync(path.join(recvPaths.annDir, 'x1.json'))
       && !fs.existsSync(path.join(recvPaths.filesDir, 'xxxx9999.pdf')) && fs.existsSync(path.join(backup, 'Noten', 'xxxx9999.pdf'))
       && JSON.parse(fs.readFileSync(path.join(backup, 'notenpult.json'), 'utf8')).pieces.length === 2);
     check('localFiles lists sizes', (await localFiles(recvPaths.filesDir))['cccc3333.pdf'] === 5000);
+    // the file stays held: written in place, nothing left behind
+    const { writeAtomic } = require('../fsutil');
+    const stuck = path.join(tmp, 'stuck', 'a.json');
+    write(stuck, 'alt');
+    fs.promises.rename = () => Promise.reject(Object.assign(new Error('EPERM'), { code: 'EPERM' }));
+    const stuckResult = await errCode(writeAtomic(stuck, 'neu'));
+    fs.promises.rename = realRename;
+    check('the file stays held: written in place anyway, no temp file left', stuckResult === 'ok'
+      && fs.readFileSync(stuck, 'utf8') === 'neu' && fs.readdirSync(path.dirname(stuck)).join() === 'a.json',
+    `${stuckResult} · ${fs.readdirSync(path.dirname(stuck)).join()}`);
+    // two writes to one file at once: the last one wins, both finish
+    await Promise.all([writeAtomic(stuck, 'eins'), writeAtomic(stuck, 'zwei')]);
+    check('writes to one file are one after the other: the last one wins', fs.readFileSync(stuck, 'utf8') === 'zwei'
+      && fs.readdirSync(path.dirname(stuck)).join() === 'a.json');
   } catch (err) {
     console.log(`FAIL ${err && err.stack ? err.stack : err}`);
   } finally {

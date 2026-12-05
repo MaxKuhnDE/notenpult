@@ -35,6 +35,7 @@
       type($('.lan-code-input'), code.wrong);
       await waitFor(() => $('.lan-error'), 8000, 'wrong code message');
       check('wrong code: clear message, can try again', $('.lan-error').textContent.includes('Code stimmt nicht') && !!$('.lan-code-input'));
+      check('… with error code NP-W01', $('.lan-error').textContent.includes('(Fehler NP-W01)'), $('.lan-error').textContent);
     }
     type($('.lan-code-input'), code.right);
     await waitFor(() => byText('.lan-modal .choice', 'Alles übernehmen'), 10000, 'preview');

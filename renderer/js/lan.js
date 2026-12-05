@@ -10,6 +10,7 @@ import {
   h, fill, icon, btn, modal, toast, plural,
 } from './ui.js';
 import { planReceive } from './lan-plan.js';
+import { errorInfo, errorText } from './errors.js';
 
 const DEFAULT_PORT = 47322;
 const mb = (n) => (n > 0 && n < 104858 ? 'unter 0,1 MB'
@@ -17,15 +18,6 @@ const mb = (n) => (n > 0 && n < 104858 ? 'unter 0,1 MB'
 
 export const lanAvailable = () => typeof backend.lanHostStart === 'function';
 
-const ERRORS = {
-  code: 'Der Code stimmt nicht – bitte den Code eingeben, der gerade auf dem anderen Gerät steht.',
-  busy: 'Das andere Gerät gibt gerade an jemand anderen weiter – kurz warten und noch einmal versuchen.',
-  version: 'Die Notenpult-Versionen passen nicht zusammen – bitte beide Geräte aktualisieren.',
-  unreachable: 'Gerät nicht erreichbar. Ist dort „Im WLAN teilen“ offen, und seid ihr im selben WLAN?',
-  closed: 'Die Verbindung wurde getrennt.',
-  empty: 'Auf dem anderen Gerät gibt es noch keine Noten.',
-};
-const errorText = (r) => ERRORS[r && r.error] || (r && (r.message || r.error)) || 'unbekannter Fehler';
 const busyLine = (text) => h('div.busy', null, h('span.busy-spinner'), h('span', null, text));
 
 // ---------- host ----------
@@ -73,7 +65,7 @@ export async function openShare() {
         ? `Falscher Code eingegeben – noch ${e.attemptsLeft} ${e.attemptsLeft === 1 ? 'Versuch' : 'Versuche'}.`
         : 'Dreimal falscher Code – hier steht jetzt ein neuer.';
     } else if (e.type === 'newCode') codeEl.textContent = e.code;
-    else if (e.type === 'error') status.textContent = `Fehler: ${e.message}`;
+    else if (e.type === 'error') status.textContent = `Fehler: ${errorText(e)}`;
   });
 }
 
@@ -197,8 +189,11 @@ export function openReceive() {
     });
     const fail = (r) => {
       connected = false;
+      const err = errorInfo(r);
       fill(wrap,
-        h('p.lan-error', null, `Abgebrochen: ${errorText(r)} Auf diesem Gerät hat sich nichts geändert.`),
+        h('p.lan-error', null, `Abgebrochen: ${err.text} Auf diesem Gerät hat sich nichts geändert.`),
+        h('p.lan-error-code', null, `Fehlercode ${err.code}`),
+        err.detail ? h('p.muted.small.lan-error-detail', null, err.detail) : null,
         h('div.btn-row.lan-actions', null, btn('Schließen', () => dialog.close(), { kind: 'primary' })),
       );
     };

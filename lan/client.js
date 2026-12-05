@@ -8,6 +8,7 @@ const fs = require('fs');
 const net = require('net');
 const os = require('os');
 const path = require('path');
+const { renameRetry } = require('../fsutil');
 const {
   VERSION, DISCOVERY_PORT, TCP_PORT, SAFE_FILE, LanError, Wire, clientHandshake,
 } = require('./protocol');
@@ -127,7 +128,7 @@ async function connect({
           throw err;
         }
         if (got !== head.size) throw new LanError('protocol', 'Datei unvollständig');
-        await fsp.rename(part, path.join(dir, fileName));
+        await renameRetry(part, path.join(dir, fileName)); // Windows may still hold the fresh file
         onProgress({ file: i + 1, files: names.length, bytes });
       }
     },

@@ -4,6 +4,7 @@
 
 import { db, commit } from './store.js';
 import { h, fill, modal } from './ui.js';
+import { codedMessage } from './errors.js';
 
 export const GESTURES = [['head', 'Kopf drehen'], ['mouth', 'Mund öffnen'], ['wink', 'Zwinkern']];
 const HOLD_FRAMES = 2; // a gesture has to last two pictures (a quick glance does nothing)
@@ -210,10 +211,8 @@ function switchToCpu() {
 /** Error text for the person, not for the developer. */
 function detectorMessage(err) {
   const msg = String((err && err.message) || err || '');
-  if (/disallowed|unsafe-eval|CompileError|WebAssembly/i.test(msg)) {
-    return 'Gesichtserkennung kann auf diesem Gerät nicht starten (WebAssembly ist blockiert).';
-  }
-  return `Gesichtserkennung kann nicht starten (${msg || 'unbekannter Fehler'}).`;
+  if (/disallowed|unsafe-eval|CompileError|WebAssembly/i.test(msg)) return codedMessage('wasm');
+  return codedMessage('detector', msg || 'unbekannter Fehler');
 }
 
 const controllers = new Set();
@@ -237,7 +236,7 @@ export function startFaceControl(opts = {}) {
   if (ANDROID) {
     // an Android app without the native detection: MediaPipe is not in the APK (it would not run there anyway)
     const control = { video: h('div.face-video'), stop() {}, manualUntil: 0 };
-    setTimeout(() => (opts.onStatus || (() => {}))('Blättern per Gesicht gibt es in dieser App-Version nicht.', false), 0);
+    setTimeout(() => (opts.onStatus || (() => {}))(codedMessage('faceMissing'), false), 0);
     return control;
   }
   return startMediapipeFaceControl(opts);
@@ -442,9 +441,9 @@ function startMediapipeFaceControl({
     } catch (err) {
       console.warn('Kamera', err);
       if (stopped) return;
-      onStatus(err && err.name === 'NotAllowedError'
-        ? 'Kein Zugriff auf die Kamera – bitte in den Einstellungen des Geräts für Notenpult erlauben.'
-        : err && err.name === 'NotFoundError' ? 'Keine Kamera gefunden.' : `Kamera nicht verfügbar (${err && err.message ? err.message : err}).`, false);
+      onStatus(err && err.name === 'NotAllowedError' ? codedMessage('cameraDenied')
+        : err && err.name === 'NotFoundError' ? codedMessage('noCamera')
+          : codedMessage('cameraBusy', err && err.message ? err.message : String(err)), false);
       return;
     }
     // the camera runs; now the face detection (a problem here is not the camera's)

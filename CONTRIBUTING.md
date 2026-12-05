@@ -63,6 +63,8 @@ Test unter `test/` (Muster: `check('beschreibung', bedingung)` → `PASS …`/`F
   `node_modules/.cache` geladen. Den Java-Teil (ZIP-Import, Updates, WLAN) prüfen JUnit-Tests in
   `android/app/src/test`; `LanTest` spricht dabei über `test/lan-peer.js` mit der Windows-Implementierung
   (braucht Node, sonst übersprungen).
+- Neue Fehlermeldungen bekommen einen Code in `renderer/js/errors.js` und eine Zeile in `docs/FEHLERCODES.md`
+  (`errors.node.js` prüft, dass beides zusammenpasst).
 - `lan.node.js` und `lan.js` laufen nur auf 127.0.0.1 (`NOTENPULT_LAN_BIND`, `NOTENPULT_LAN_TARGETS`) – keine
   Firewall-Abfrage, nichts verlässt den Rechner.
 - Jede Suite bekommt einen leeren Datenordner (`NOTENPULT_DATA_DIR`) und ein eigenes Browser-Profil

@@ -143,7 +143,7 @@ final class FaceTracker {
             }
             if (id < 0) {
                 if (Camera.getNumberOfCameras() == 0) {
-                    listener.onStatus("Keine Kamera gefunden.", false);
+                    listener.onStatus("Keine Kamera gefunden. (Fehler NP-K01)", false);
                     return;
                 }
                 id = 0; // no front camera: better the one there is
@@ -172,7 +172,7 @@ final class FaceTracker {
         } catch (Exception e) {
             Log.w(TAG, "camera", e);
             closeCamera();
-            listener.onStatus("Kamera nicht verfügbar (" + e.getMessage() + ").", false);
+            listener.onStatus("Kamera nicht verfügbar – vielleicht benutzt sie gerade eine andere App. (" + e.getMessage() + ") (Fehler NP-K03)", false);
         }
     }
 
